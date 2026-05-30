@@ -1,0 +1,39 @@
+# Segredos — nunca commitar
+.env
+.env.local
+.env.*.local
+n8n/.env
+
+# Dependências
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+dist/
+build/
+.next/
+out/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+
+# n8n dados locais
+n8n/data/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# VS Code — manter tasks.json mas ignorar configurações pessoais
+.vscode/settings.json
+.vscode/*.code-workspace
+
+# Chaves e certificados
+*.pem
+*.key
+*.cert
+secrets/

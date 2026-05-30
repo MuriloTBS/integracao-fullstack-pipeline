@@ -1,0 +1,114 @@
+{
+  "name": "Pipeline Groq Render",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trigger-ai",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "n-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "upHRWtaOuUl9BkOF",
+          "name": "Pipeline Webhook Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$input.first().json.body||$input.first().json;\nif(!b.code)throw new Error('code obrigatorio');\nreturn [{json:{code:b.code,file:b.file||'desconhecido',context:b.context||'',deploy:b.deploy||''}}];"
+      },
+      "id": "n-payload",
+      "name": "Extrair Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer COLOQUE_CHAVE_GROQ_AQUI" },
+            { "name": "Content-Type",  "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: \"llama-3.3-70b-versatile\", max_tokens: 4096, messages: [{ role: \"system\", content: \"Você é um engenheiro sênior. Refatore o código para produção: remova console.log, TODOs e code smells. Retorne APENAS o código refatorado, sem explicações.\" }, { role: \"user\", content: \"Arquivo: \" + $json.file + \"\\nContexto: \" + $json.context + \"\\n\\nCódigo:\\n\" + $json.code }] }) }}",
+        "options": {}
+      },
+      "id": "n-groq",
+      "name": "Groq API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inp=$input.first().json;\nconst refactored=(inp.choices&&inp.choices[0])?inp.choices[0].message.content:'';\nconst issues=[];\nif(refactored.includes('console.log'))issues.push('console.log encontrado');\nif(refactored.includes('TODO'))issues.push('TODO nao resolvido');\nif(refactored.includes('FIXME'))issues.push('FIXME nao resolvido');\nif(refactored.length<5)issues.push('Codigo muito curto');\nconst prev=$node['Extrair Payload'].json;\nreturn [{json:{code:prev.code,file:prev.file,context:prev.context,deploy:prev.deploy,refactoredCode:refactored,model:inp.model,inputTokens:inp.usage&&inp.usage.prompt_tokens,outputTokens:inp.usage&&inp.usage.completion_tokens,qualityIssues:issues,qualityStatus:issues.length===0?'pass':'fail'}}];"
+      },
+      "id": "n-quality",
+      "name": "Qualidade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [{ "id": "q1", "leftValue": "={{ $json.qualityStatus }}", "rightValue": "pass", "operator": { "type": "string", "operation": "equals" } }],
+          "combinator": "and"
+        }
+      },
+      "id": "n-if",
+      "name": "Qualidade OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nreturn [{json:{status:'success',file:d.file,qualityStatus:d.qualityStatus,deployTriggered:false,refactoredCode:d.refactoredCode,tokens:{input:d.inputTokens,output:d.outputTokens},timestamp:new Date().toISOString()}}];"
+      },
+      "id": "n-ok",
+      "name": "Sucesso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1350, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nreturn [{json:{status:'quality_fail',file:d.file,qualityStatus:d.qualityStatus,qualityIssues:d.qualityIssues,refactoredCode:d.refactoredCode,timestamp:new Date().toISOString()}}];"
+      },
+      "id": "n-fail",
+      "name": "Falha Qualidade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1350, 420]
+    }
+  ],
+  "connections": {
+    "Webhook":         { "main": [[{"node": "Extrair Payload", "type": "main", "index": 0}]] },
+    "Extrair Payload": { "main": [[{"node": "Groq API",        "type": "main", "index": 0}]] },
+    "Groq API":        { "main": [[{"node": "Qualidade",       "type": "main", "index": 0}]] },
+    "Qualidade":       { "main": [[{"node": "Qualidade OK?",   "type": "main", "index": 0}]] },
+    "Qualidade OK?":   { "main": [
+      [{"node": "Sucesso",         "type": "main", "index": 0}],
+      [{"node": "Falha Qualidade", "type": "main", "index": 0}]
+    ]}
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" }
+}

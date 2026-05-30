@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AI: Refatorar arquivo atual",
+      "type": "shell",
+      "command": "bash '${workspaceFolder}/.vscode/scripts/trigger-ai.sh' '${file}'",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "echo": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "AI: Refatorar + Deploy (main)",
+      "type": "shell",
+      "command": "bash '${workspaceFolder}/.vscode/scripts/trigger-ai.sh' '${file}' --deploy",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "echo": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "n8n: Subir containers",
+      "type": "shell",
+      "command": "cd '${workspaceFolder}/n8n' && docker compose --env-file .env up -d && echo '✓ n8n rodando em http://localhost:5678'",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "n8n: Parar containers",
+      "type": "shell",
+      "command": "cd '${workspaceFolder}/n8n' && docker compose down",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "n8n: Ver logs",
+      "type": "shell",
+      "command": "docker logs -f n8n_pipeline",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pipeline: Testar webhook (curl)",
+      "type": "shell",
+      "command": "bash '${workspaceFolder}/.vscode/scripts/test-webhook.sh'",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}
